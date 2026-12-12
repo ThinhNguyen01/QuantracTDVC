@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quan trắc Thủy điện Văn Chấn</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: Arial, sans-serif; background: #f4f6f9; margin: 14px; color: #1e293b; }
+    .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 14px; }
+    h2 { margin: 0; font-size: 20px; }
+    .meta { font-size: 13px; color: #475569; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 12px; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px; }
+    .name { font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 8px; }
+    .val { font-size: 26px; font-weight: 700; color: #0f4c81; }
+    .unit { font-size: 13px; font-weight: 600; color: #334155; margin-left: 3px; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <h2>SỐ LIỆU QUAN TRẮC TRỰC TUYẾN</h2>
+    <div class="meta" id="updated">Đang cập nhật...</div>
+  </div>
+  <div class="grid" id="cards"></div>
+
+  <script>
+    const LABEL_MAP = {
+      "THUONGLUUMUCNUOC": "MỰC NƯỚC THƯỢNG LƯU",
+      "HALUUMUCNUOC": "MỰC NƯỚC HẠ LƯU",
+      "NHAMAY LUULUONG": "LƯU LƯỢNG NHÀ MÁY",
+      "QUATRAN LUULUONG": "LƯU LƯỢNG QUA TRÀN",
+      "DCTT LUULUONG": "LƯU LƯỢNG DCTT"
+    };
+
+    function formatTime(raw) {
+      if (!raw || raw.length < 14) return raw || "";
+      return `${raw.slice(6,8)}/${raw.slice(4,6)}/${raw.slice(0,4)} ${raw.slice(8,10)}:${raw.slice(10,12)}:${raw.slice(12,14)}`;
+    }
+
+    async function loadLatest() {
+      try {
+        const res = await fetch("./latest.txt?t=" + Date.now(), { cache: "no-store" });
+        const txt = await res.text();
+        const rows = [];
+        let latestTs = "";
+
+        for (const line of txt.split(/\r?\n/)) {
+          const clean = line.trim();
+          if (!clean) continue;
+          const m = clean.match(/^(.+?)\s+(-?\d+(?:\.\d+)?)\s+(\S+)\s+(\d{14})(?:\s+\S+)?$/);
+          if (m) {
+            const rawKey = m[1].replace(/\s+/g, " ").trim();
+            const val = m[2];
+            const unit = m[3];
+            const ts = m[4];
+            if (ts > latestTs) latestTs = ts;
+            rows.push({
+              title: LABEL_MAP[rawKey] || LABEL_MAP[rawKey.replace(/\s+/g, "")] || rawKey,
+              val,
+              unit
+            });
+          }
+        }
+
+        document.getElementById("updated").textContent = "Cập nhật cuối: " + (latestTs ? formatTime(latestTs) : "Không rõ");
+        document.getElementById("cards").innerHTML = rows.map(r => `
+          <div class="card">
+            <div class="name">${r.title}</div>
+            <div class="val">${r.val}<span class="unit">${r.unit}</span></div>
+          </div>
+        `).join("");
+      } catch (e) {
+        document.getElementById("updated").textContent = "Chưa đọc được latest.txt";
+      }
+    }
+
+    loadLatest();
+    setInterval(loadLatest, 15000);
+  </script>
+</body>
+</html>
